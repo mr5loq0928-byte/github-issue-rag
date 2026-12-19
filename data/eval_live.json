@@ -1,0 +1,152 @@
+[
+  {
+    "id": "g001",
+    "question": "I had similar issue, solved like this:",
+    "expected_issue": 15138
+  },
+  {
+    "id": "g002",
+    "question": "_endpoint_context_cache keyed by id(func) can return stale context after GC",
+    "expected_issue": 16390
+  },
+  {
+    "id": "g003",
+    "question": "OpenAPI servers not being returned according how the docs say they should be",
+    "expected_issue": 12246
+  },
+  {
+    "id": "g004",
+    "question": "Do you have a performance checker for FaskAPI? The problem is that when you make 100 concurrent requests, the API returns are slow. How do you solve it?",
+    "expected_issue": 12924
+  },
+  {
+    "id": "g005",
+    "question": "background tasks don't run when raise a HTTPException",
+    "expected_issue": 13116
+  },
+  {
+    "id": "g006",
+    "question": "Performance issue",
+    "expected_issue": 14503
+  },
+  {
+    "id": "g007",
+    "question": "Static analysis commands are duplicated across lint.sh and pre-commit, making drift likely",
+    "expected_issue": 15238
+  },
+  {
+    "id": "g008",
+    "question": "Why does \"int | None\" transforms into openapi non-nullable integer?",
+    "expected_issue": 5893
+  },
+  {
+    "id": "g009",
+    "question": "Custom APIRoute classes with explicit constructors fail after strict_content_type was added",
+    "expected_issue": 15503
+  },
+  {
+    "id": "g010",
+    "question": "Inconsistent add_api_route types",
+    "expected_issue": 10236
+  },
+  {
+    "id": "g011",
+    "question": "Annotated[AsyncIterator[T], ...] return annotations fail route registration",
+    "expected_issue": 16334
+  },
+  {
+    "id": "g012",
+    "question": "FastAPI silently ignores Starlette's new max_body_size option",
+    "expected_issue": 16338
+  },
+  {
+    "id": "g013",
+    "question": "SSE `stream_item_type` not propagated through `APIRouter` + `include_router`",
+    "expected_issue": 15401
+  },
+  {
+    "id": "g014",
+    "question": "Duplicated OperationID when adding route with multiple methods",
+    "expected_issue": 13175
+  },
+  {
+    "id": "g015",
+    "question": "Traceback stack does not show exact place of error",
+    "expected_issue": 13022
+  },
+  {
+    "id": "g016",
+    "question": "fastapi and sqlalchemy",
+    "expected_issue": 6006
+  },
+  {
+    "id": "g017",
+    "question": "CSOAI — FastAPI AI governance framework",
+    "expected_issue": 16356
+  },
+  {
+    "id": "g018",
+    "question": "asyncio.wait_for doesn't time out as expected",
+    "expected_issue": 5881
+  },
+  {
+    "id": "g019",
+    "question": "Support for propertyNames in OpenAPI schema when using dict[Enum, ...] with Pydantic v2",
+    "expected_issue": 13880
+  },
+  {
+    "id": "g020",
+    "question": "Send and receive data through UDP with FastAPI",
+    "expected_issue": 10273
+  },
+  {
+    "id": "g021",
+    "question": "Simplify tests for variants",
+    "expected_issue": 13150
+  },
+  {
+    "id": "g022",
+    "question": "multi-environment configuration",
+    "expected_issue": 9888
+  },
+  {
+    "id": "g023",
+    "question": "Regression between 0.113.0 and 0.114.0: OAuth2PasswordRequestForm used to accept grant_type=\"\"",
+    "expected_issue": 12240
+  },
+  {
+    "id": "g024",
+    "question": "Reflected XSS in /docs and /redoc when a docs app is mounted at a parameterized path",
+    "expected_issue": 16821
+  },
+  {
+    "id": "g025",
+    "question": "In FastAPI 0.123.7, annotations from code imported in `if TYPE_CHECKING` could break",
+    "expected_issue": 14484
+  },
+  {
+    "id": "g026",
+    "question": "middleware type ",
+    "expected_issue": 11347
+  },
+  {
+    "id": "g027",
+    "question": "Performance issue",
+    "expected_issue": 14494
+  },
+  {
+    "id": "g028",
+    "question": "Callable object as dependency with body params is not parsing parameters inside `__call__` properly",
+    "expected_issue": 13316
+  },
+  {
+    "id": "g029",
+    "question": "When backend restart the frontend request a protected api cause an unhandle exception:  Exception in ASGI application",
+    "expected_issue": 11402
+  },
+  {
+    "id": "g030",
+    "question": "Passing UploadFile objects into a StreamingResponse closes it in v0.106.0 but not v0.105.0",
+    "expected_issue": 10857
+  }
+]

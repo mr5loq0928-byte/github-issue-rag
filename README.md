@@ -88,12 +88,30 @@ github-issue-rag/
 - 外部服务：GitHub REST API（`/search/issues`、`/repos/{repo}/issues/{n}/comments`）、阿里云百炼（`qwen-plus` 抽关键词、`qwen-max` 回答）
 - 网络：这台机器直连 GitHub 不通，需要开代理
 
+## 评估（实时检索 · 命中率）
+
+**数据**：`data/eval_live.json` —— 30 道题，**从 GitHub 真实 issue 随机抽样**：
+`fastapi/fastapi`，`state=closed`，排除 `rejected AI`；按 `created` 倒序取最近 300 条，随机种子 42，抽 30 条。
+**问题 = issue 标题原文**（真实用户写的）；**标准答案 = 该 issue 自己的编号**。
+生成脚本：`scripts/make_eval_live.py`。
+
+**评分**：`scripts/eval_live.py` —— 对每题只跑 `to_keywords → search_issues`（不调 qwen-max），
+看 expected_issue 在不在前 5 条里。
+
+| 指标 | 值 | 定义 |
+|---|---|---|
+| 题数 | 30 | |
+| 命中率 | **70%（21/30）** | expected_issue 在前 5 条 sources 里 |
+| 首位命中 | **60%（18/30）** | expected_issue 是第 1 条 |
+
+**局限**：题面是 issue 标题原文（关键词齐全 → 偏容易）；**只测检索、不测回答对不对**；30 题样本较小。
+
 ## 已知局限 / TODO
 
 - **GitHub 搜索是关键词匹配**：`to_keywords` 抽得好不好，直接决定能不能搜到
 - 只覆盖“该仓库的 Issues 区”；issue 不在 GitHub 上的仓库搜不到
 - GitHub search 限速 30 次/分钟；遇 403 直接抛 `RuntimeError` → API 返回 502
-- **没有评估数据**（旧版有 18 题命中率评估，随本地版移除；在 backup 分支可查）
+- 评估只测「检索是否命中」；未测「回答对不对」
 
 ## 已经做过的优化（O1–O7）
 
