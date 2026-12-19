@@ -36,7 +36,12 @@ def ask(req: AskRequest)->AskResponse:
         raise HTTPException(status_code=400, detail="question不能为空")
     if req.repo and "/" not in req.repo:
         raise HTTPException(status_code=400, detail="repo 格式应为 owner/repo")
-    return AskResponse(**answer_live(req.question, top_k=req.top_k, repo=req.repo))
+    try:
+        result = answer_live(req.question, top_k=req.top_k, repo=req.repo)
+    except Exception as e:
+        logger.exception("answer_live failed")
+        raise HTTPException(status_code=502, detail=f"检索或模型调用失败：{e}")
+    return AskResponse(**result)
 
 
 @app.get("/health")
