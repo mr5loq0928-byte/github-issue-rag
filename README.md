@@ -19,6 +19,14 @@
 - 实时模式代码：`src/issue_rag/generation/answer_live.py`（每次问答 1 次 search + top_k 次评论请求，**不需要建索引**）
 - 本地模式代码：`answer.py` + `retrieval/hybrid.py`；**18 题评估评的是这一路**
 
+**实时模式支持按次指定仓库**（不传就用 `.env` 的 `RAG_REPO`）：
+
+```json
+{"question": "upload file 422", "top_k": 3, "repo": "pallets/flask"}
+```
+
+`repo` 必须是 `owner/repo` 格式；目标仓库要开启 Issues（如 `django/django` 的 issue 在 Trac 上，GitHub 搜不到 → 0 条）。
+
 ## 架构
 
 ```

@@ -10,6 +10,7 @@ app = FastAPI(title="GitHub Issue RAG")
 class AskRequest(BaseModel):
     question: str
     top_k: int=5
+    repo: str | None = None      # 可选：owner/repo；不传就用 .env 的 RAG_REPO
 
 
 class Sources(BaseModel):
@@ -26,7 +27,9 @@ class AskResponse(BaseModel):
 def ask(req: AskRequest)->AskResponse:
     if not req.question.strip():
         raise HTTPException(status_code=400, detail="question不能为空")
-    return AskResponse(**answer_live(req.question, top_k=req.top_k))
+    if req.repo and "/" not in req.repo:
+        raise HTTPException(status_code=400, detail="repo 格式应为 owner/repo")
+    return AskResponse(**answer_live(req.question, top_k=req.top_k, repo=req.repo))
 
 
 @app.post("/ask-local", response_model=AskResponse)
@@ -40,6 +43,5 @@ def ask_local(req: AskRequest)->AskResponse:
 @app.get("/health")
 def health()->dict:
     return {"status": "healthy"}
-
 
 
