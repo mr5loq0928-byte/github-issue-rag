@@ -108,7 +108,8 @@ github-issue-rag/
 
 ## 已知局限 / TODO
 
-- **GitHub 搜索是关键词匹配**：`to_keywords` 抽得好不好，直接决定能不能搜到
+- **GitHub 搜索是关键词匹配**：`to_keywords` 抽得好不好，直接决定能不能搜到。中文 issue 时英文关键词匹配不上
+  → `answer_live` 里有个兜底：关键词搜到 0 条时，用**原问题**再搜一次
 - 只覆盖“该仓库的 Issues 区”；issue 不在 GitHub 上的仓库搜不到
 - GitHub search 限速 30 次/分钟；遇 403 直接抛 `RuntimeError` → API 返回 502
 - 评估只测「检索是否命中」；未测「回答对不对」

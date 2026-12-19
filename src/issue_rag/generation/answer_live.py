@@ -118,6 +118,13 @@ def answer_live(question: str, top_k: int = 3, repo: str | None = None) -> dict:
     logger.info("search hits=%d", len(items))
 
     if not items:
+        # 英文关键词没搜到：有些仓库的 issue 是中文，英文词匹配不上。
+        # 退一步：用原问题（保留原词）再搜一次。
+        raw_query = " ".join(question.split())   # 压掉换行/多余空格，避免搜索语法出错
+        items = search_issues(raw_query, k=top_k, repo=repo)
+        logger.info("fallback with raw question -> hits=%d", len(items))
+
+    if not items:
         logger.info("no hit -> 返回「没有找到相关讨论」")
         return {"answer": "没有找到相关讨论", "sources": []}
 
