@@ -1,7 +1,15 @@
+import logging
+
 from fastapi import FastAPI,HTTPException
 from pydantic import BaseModel
 
 from src.issue_rag.generation.answer_live import answer_live
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(message)s | %(name)s",
+)
+logger = logging.getLogger("issue_rag")
 
 app = FastAPI(title="GitHub Issue RAG")
 

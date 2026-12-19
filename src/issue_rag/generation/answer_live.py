@@ -10,15 +10,18 @@
   - repo 可以按次传（不传就用 .env 里的 RAG_REPO）
 """
 
+import logging
+import time
 import os
 from functools import lru_cache
-
 from dotenv import load_dotenv
 from langchain_community.chat_models import ChatTongyi
 
 from src.issue_rag.github.client import GitHubClient
 
 load_dotenv()
+
+logger = logging.getLogger("issue_rag")
 
 TOKEN = os.environ["GITHUB_TOKEN"]
 REPO = os.environ.get("RAG_REPO", "fastapi/fastapi")
@@ -103,15 +106,25 @@ def answer_live(question: str, top_k: int = 3, repo: str | None = None) -> dict:
 
     repo 不传就用 .env 里的 RAG_REPO（fastapi/fastapi）。
     """
+    t0 = time.perf_counter()
     repo = repo or REPO
+    logger.info("ask repo=%s | Q=%s", repo, question[:80])
+
     keywords = to_keywords(question)
+    logger.info("keywords=%s", keywords)
+
     items = search_issues(keywords, k=top_k, repo=repo)
+    logger.info("search hits=%d", len(items))
+
     if not items:
+        logger.info("no hit -> 返回「没有找到相关讨论」")
         return {"answer": "没有找到相关讨论", "sources": []}
 
     context = build_context(items, repo=repo)
     model = ChatTongyi(model="qwen-max")
     reply = model.invoke(PROMPT.format(question=question, context=context))
+    logger.info("done in %.1fs | sources=%s", time.perf_counter() - t0,
+                [it["number"] for it in items])
 
     return {
         "answer": reply.content,
