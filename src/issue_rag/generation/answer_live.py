@@ -118,6 +118,15 @@ def answer_live(question: str, top_k: int = 3, repo: str | None = None) -> dict:
     logger.info("search hits=%d", len(items))
 
     if not items:
+        # GitHub 搜索默认把多个词当 AND（都要出现）。
+        # 关键词里多出的词（issue 里没有的）会把结果过滤成 0。
+        # 放宽：用 OR 把关键词连起来再搜一次。
+        or_query = " OR ".join(keywords.split())
+        if or_query:
+            items = search_issues(or_query, k=top_k, repo=repo)
+            logger.info("fallback OR query -> hits=%d", len(items))
+
+    if not items:
         # 英文关键词没搜到：有些仓库的 issue 是中文，英文词匹配不上。
         # 退一步：用原问题（保留原词）再搜一次。
         raw_query = " ".join(question.split())   # 压掉换行/多余空格，避免搜索语法出错
