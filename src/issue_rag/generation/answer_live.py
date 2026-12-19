@@ -54,7 +54,7 @@ def _client_for(repo: str) -> GitHubClient:
     """每个 repo 建一个 client（带连接池），最多缓存 16 个。"""
     return GitHubClient(token=TOKEN, repo=repo)
 
-
+@lru_cache(maxsize=128)
 def to_keywords(question: str) -> str:
     """用一个小模型把中文问题翻成 GitHub 搜索关键词。"""
     model = ChatTongyi(model="qwen-plus")
