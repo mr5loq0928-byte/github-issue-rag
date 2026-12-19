@@ -39,8 +39,9 @@ PROMPT = """你是 GitHub issue 检索助手。只依据下面提供的 issue �
 用户问题：{question}
 检索到的片段：{context}"""
 
-KEYWORD_PROMPT = """把下面这个技术问题改写成 3~8 个适合在 GitHub issue 里搜索的英文关键词。
-只输出关键词本身（空格分隔），不要引号，不要解释。
+KEYWORD_PROMPT = """把下面这个技术问题改写成 3~5 个适合在 GitHub issue 里搜索的英文关键词。
+要求：只输出关键词，空格分隔；不要引号、不要解释；不要重复同一个词。
+
 
 问题：{question}"""
 
