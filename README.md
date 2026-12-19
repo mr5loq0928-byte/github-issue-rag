@@ -1,6 +1,6 @@
 # GitHub Issue 助手（GitHub Issue RAG）
 
-把 `fastapi/fastapi` 的历史 issue 做成一个可问答的知识库：用大白话描述你遇到的报错，系统从 300 条 issue 里找出最相关的讨论，返回带来源链接的回答。
+把 `fastapi/fastapi` 的历史 issue 做成一个可问答的助手：用大白话描述你遇到的报错，系统找出最相关的 issue 讨论，返回带来源链接的回答。有两种模式：**实时搜 GitHub（默认 `/ask`）** 或**本地 300 条索引（`/ask-local`）**。
 
 ## 能做什么
 
@@ -8,6 +8,16 @@
 - **带引用的回答**：qwen-max 只依据检索到的片段回答，返回 `sources`（issue 编号 + GitHub 链接，可点开核对原文）
 - **HTTP 服务**：`POST /ask`、`GET /health`，自带 `/docs` 页面可以直接点按钮测
 - **自动评估**：18 道题，已有「命中率」「首位命中」两个指标
+
+## 两种检索模式
+
+| 接口 | 模式 | 怎么检索 | 覆盖 |
+|---|---|---|---|
+| `POST /ask` | **实时（默认）** | 问题 → qwen-plus 抽英文关键词 → GitHub `/search/issues` → 拉这几条 issue 的评论 → 拼上下文 → qwen-max 回答 | GitHub 上 **全量** fastapi issue（3566 条，最新） |
+| `POST /ask-local` | 本地索引 | 300 条 issue → 4118 chunks → 向量 + BM25 → RRF → top 5 → qwen-max | 本地 300 条（停在拉取那天） |
+
+- 实时模式代码：`src/issue_rag/generation/answer_live.py`（每次问答 1 次 search + top_k 次评论请求，**不需要建索引**）
+- 本地模式代码：`answer.py` + `retrieval/hybrid.py`；**18 题评估评的是这一路**
 
 ## 架构
 
@@ -84,6 +94,8 @@ python -m uvicorn src.issue_rag.api:app --reload
 # 5. 评估
 python -m scripts.eval
 ```
+
+**只用实时模式（`/ask`）的话，第 3 步可以跳过**（不用拉数据、不用建索引）——配好 `.env` 直接起服务就行。
 
 **注意**：向量库目录在 `src/issue_rag/retrieval/hybrid.py` 的 `CHROMA_DIR` 常量里写死为 `D:\chroma_data\github_issue_rag`，换机器要改。
 （Chroma 1.5.9 在 Windows 上遇到中文路径会写不出 HNSW 索引文件 → `Error loading hnsw index`，详见 `docs/` 手册附录 C。）
