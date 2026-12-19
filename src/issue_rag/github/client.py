@@ -19,8 +19,7 @@ class GitHubClient:
     def _get(self,path: str, **params: Any) -> Any:
         res = self.client.get(path, params=params)
         if res.status_code == 403:
-            time.sleep(60)
-            res = self.client.get(path, params=params)
+            raise RuntimeError("GitHub API 返回 403：限流或无权访问，请稍后重试 / 检查 token 权限")
         res.raise_for_status()
         return res.json()
 
