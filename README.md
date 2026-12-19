@@ -1,151 +1,107 @@
-# GitHub Issue 助手（GitHub Issue RAG）
+# GitHub Issue 助手
 
-把 `fastapi/fastapi` 的历史 issue 做成一个可问答的助手：用大白话描述你遇到的报错，系统找出最相关的 issue 讨论，返回带来源链接的回答。有两种模式：**实时搜 GitHub（默认 `/ask`）** 或**本地 300 条索引（`/ask-local`）**。
+问一个技术问题 → **实时搜 GitHub 上某个仓库的 issue** → 大模型基于搜到的 issue 给出带引用来源的回答。
+
+> v0.2：已移除早期「本地 300 条索引（向量 + BM25）」版本，只保留实时检索版。
+> 旧版完整代码保留在 git 分支 `backup/local-rag`（tag `backup-local-rag-v0.1`）。
 
 ## 能做什么
 
-- **混合检索**：Chroma 向量检索（语义）+ BM25 关键词检索，用 RRF 融合后取 top 5
-- **带引用的回答**：qwen-max 只依据检索到的片段回答，返回 `sources`（issue 编号 + GitHub 链接，可点开核对原文）
+- **实时检索**：用户提问时才去 GitHub 搜（`/search/issues`）——不建索引、不预存数据
+- **带引用的回答**：每个结论标 `[#编号]`，返回 `sources`（issue 编号 + GitHub 链接，可点开核对）
+- **可按次指定仓库**：请求里传 `repo`；不传就用 `.env` 的 `RAG_REPO`
 - **HTTP 服务**：`POST /ask`、`GET /health`，自带 `/docs` 页面可以直接点按钮测
-- **自动评估**：18 道题，已有「命中率」「首位命中」两个指标
 
-## 两种检索模式
-
-| 接口 | 模式 | 怎么检索 | 覆盖 |
-|---|---|---|---|
-| `POST /ask` | **实时（默认）** | 问题 → qwen-plus 抽英文关键词 → GitHub `/search/issues` → 拉这几条 issue 的评论 → 拼上下文 → qwen-max 回答 | GitHub 上 **全量** fastapi issue（3566 条，最新） |
-| `POST /ask-local` | 本地索引 | 300 条 issue → 4118 chunks → 向量 + BM25 → RRF → top 5 → qwen-max | 本地 300 条（停在拉取那天） |
-
-- 实时模式代码：`src/issue_rag/generation/answer_live.py`（每次问答 1 次 search + top_k 次评论请求，**不需要建索引**）
-- 本地模式代码：`answer.py` + `retrieval/hybrid.py`；**18 题评估评的是这一路**
-
-**实时模式支持按次指定仓库**（不传就用 `.env` 的 `RAG_REPO`）：
-
-```json
-{"question": "upload file 422", "top_k": 3, "repo": "pallets/flask"}
-```
-
-`repo` 必须是 `owner/repo` 格式；目标仓库要开启 Issues（如 `django/django` 的 issue 在 Trac 上，GitHub 搜不到 → 0 条）。
-
-## 架构
+## 流程
 
 ```
-GitHub API  ──search/issues?is:issue──▶  data/raw/issues.json + comments.json
-                                                │
-                             clean.py（剔除 PR、截断正文、标记答案评论）
-                                                ▼
-                       data/processed/issues.jsonl（300 条）
-                                                │
-                             chunks.py（按空行切分，每段前面拼上 issue 标题）
-                                                ▼
-                       data/processed/chunks.jsonl（4118 个片段）
-                                         │                       │
-                                  build_index.py            BM25（内存）
-                                         ▼                       │
-                         Chroma 向量库（text-embedding-v4）        │
-                                         │                       │
-用户问题 ──▶ vector_search(20) ───────────┴───▶ bm25_search(20) ──┘
-                            │
-                            ▼
-                   rrf_fusion → top 5 片段 → 拼进提示词 → qwen-max → answer + sources
+POST /ask  {"question": "...", "top_k": 5, "repo": "pallets/flask"}
+   │
+   ▼  api.py → answer_live(question, top_k, repo)
+① to_keywords(question)        ChatTongyi(qwen-plus) → 3~8 个英文搜索词
+② search_issues(keywords, k, repo)
+     GitHub GET /search/issues
+     q = repo:{repo} is:issue -label:"rejected AI" {keywords}
+     → 最相关的 top_k 条 issue
+③ 一条都没有 → {"answer": "没有找到相关讨论", "sources": []}
+④ build_context
+     每条 issue → "[#编号] 标题\n正文[:1500]"
+     再拉它的评论 → _looks_useful 挑 1 条（含 /pull/、fixed in、代码块…）
+⑤ ChatTongyi(qwen-max).invoke(PROMPT.format(question, context))
+⑥ return {"answer": ..., "sources": [{"issue": n, "url": "https://github.com/{repo}/issues/{n}"}]}
 ```
 
-## 数据
-
-| 项 | 值 |
-|---|---|
-| 仓库 | `fastapi/fastapi`（`RAG_REPO` 可改） |
-| issue | 300 条（`/search/issues`，`is:issue state:closed`，0 条 PR） |
-| 评论 | 44 条，分属 19 条 issue |
-| 判定为「答案」的评论 | 14 条（`is_answer_comment`：维护者 + 正文 ≥ 50 字） |
-| chunks | 4118 条（body 4104 + answer 14），平均 186 字 |
-| 向量 | `text-embedding-v4`，Chroma 1.5.9，collection `issues`，库在 `D:\chroma_data\github_issue_rag` |
-| 生成模型 | `qwen-max` |
-
-## 指标（v0.1）
-
-| 指标 | 值 | 定义 |
-|---|---|---|
-| 题数 | 18 | 13 道（issue 标题改写的中文问法）+ 5 道（更口语的难例） |
-| 命中率 | **100%（18/18）** | 标准答案 issue 出现在 `sources` 前 5 条内 |
-| 首位命中 | **100%（18/18）** | 标准答案 issue 排在 `sources` 第 1 条 |
-| 正确率 | — | 无 `expected_keywords`，算不了 |
-| 拒答率 | — | 无 `should_refuse` 的题，算不了 |
-
-### 这些数字的局限（必读）
-
-- **样本只有 18 题**：错 1 题命中率就掉 6 个点，统计上不稳定
-- **未做时间切分（开卷）**：评估用的 issue 本身也在索引里，分数偏乐观
-- **题目由 issue 标题改写**：虽然换成了中文口语，仍保留了不少技术词（`get_logger`、`SSE`…）
-- **`is_answer` 规则过宽**：14 条「答案」评论里有 **8 条是「请按模板提问 / 违反规则」的维护者回复**，不是真正解法 → answer 片段有噪声，也导致「正确率」没有可靠的对照答案
-- 指标只说明「**找没找到相关 issue**」，**不说明「答得对不对」**
-
-## 快速复现
+## 快速开始
 
 ```powershell
 # 1. 依赖（Python 3.14 的 venv 里已装好）
 pip install -r requirements.txt
 
-# 2. 配 .env（参考 .env.example）
-#    GITHUB_TOKEN / RAG_REPO / RAG_TOP_K / DASHSCOPE_API_KEY
+# 2. 建 .env（参考 .env.example），填：
+#    GITHUB_TOKEN=你的 GitHub token（只需读公开仓库）
+#    DASHSCOPE_API_KEY=阿里云百炼 key
+#    RAG_REPO=fastapi/fastapi     （不传 repo 时的默认仓库）
 
-# 3. 在项目根执行：拉数据 → 清洗 → 切分 → 建索引
-python -m scripts.fetch_data
-python -m src.issue_rag.build.clean
-python -m src.issue_rag.build.chunks
-python -m scripts.build_index
-
-# 4. 起服务
+# 3. 起服务（在项目根）
 python -m uvicorn src.issue_rag.api:app --reload
-#    浏览器打开 http://127.0.0.1:8000/docs
-
-# 5. 评估
-python -m scripts.eval
+# 浏览器打开 http://127.0.0.1:8000/docs
 ```
 
-**只用实时模式（`/ask`）的话，第 3 步可以跳过**（不用拉数据、不用建索引）——配好 `.env` 直接起服务就行。
+**不需要**：向量库、embedding、build_index —— 这一版没有任何离线构建步骤。
 
-**注意**：向量库目录在 `src/issue_rag/retrieval/hybrid.py` 的 `CHROMA_DIR` 常量里写死为 `D:\chroma_data\github_issue_rag`，换机器要改。
-（Chroma 1.5.9 在 Windows 上遇到中文路径会写不出 HNSW 索引文件 → `Error loading hnsw index`，详见 `docs/` 手册附录 C。）
+## 请求示例
+
+`POST /ask`
+
+```json
+{"question": "Flask 里 request.get_json 返回 None 怎么办", "top_k": 3, "repo": "pallets/flask"}
+```
+
+返回：
+
+```json
+{
+  "answer": "……",
+  "sources": [{"issue": 1445, "url": "https://github.com/pallets/flask/issues/1445"}]
+}
+```
+
+- `top_k`：搜几条 issue（也是最终 sources 的条数）
+- `repo`：`owner/repo`；不传用 `RAG_REPO`。目标仓库要开启 Issues（如 `django/django` 用 Trac，GitHub 搜不到）
+- `question` 为空 → 400；`repo` 格式不对 → 400
 
 ## 目录结构
 
 ```
 github-issue-rag/
 ├── src/issue_rag/
-│   ├── github/client.py             # GitHub API 客户端（search_issues / list_comments）
-│   ├── build/clean.py               # 清洗
-│   ├── build/chunks.py              # 切分 + 拼标题
-│   ├── retrieval/hybrid.py          # 向量检索 + BM25 + RRF
-│   ├── generation/answer.py         # 提示词 + answer()
-│   └── api.py                       # FastAPI 接口
-├── scripts/
-│   ├── fetch_data.py                # 拉 issue + 评论
-│   ├── build_index.py               # 批量写 Chroma
-│   ├── make_eval.py                 # 从 issues.jsonl 造评估题
-│   └── eval.py                      # 评分（命中率 / 首位命中）
-├── data/
-│   ├── raw/          (gitignore)    # API 原始 JSON
-│   ├── processed/                   # issues.jsonl + chunks.jsonl
-│   └── eval.json                    # 18 道评估题
-├── docs/                            # 详细操作手册（讲解版 v3）
-└── check_retrieval.py / test_github.py  # 一次性验证脚本
+│   ├── api.py                     # FastAPI：POST /ask、GET /health
+│   ├── generation/answer_live.py  # to_keywords / search_issues / build_context / answer_live + PROMPT
+│   └── github/client.py           # GitHubClient：_get / list_comments / search_issues
+├── docs/                          # 旧版（本地索引版）的操作手册，历史资料
+├── README.md   requirements.txt   .env.example
 ```
 
-## 已知问题 / TODO
+## 用的东西
 
-- [ ] `is_answer` 规则过宽（8/14 是模板回复）→ 缺少真正的「答案」片段
-- [ ] 正确率、拒答率未实现（需补 `expected_keywords` 和 refuse 题）
-- [ ] 未按 `created_at` 做时间切分（防评估集泄漏）
-- [ ] 数据量小：300 issue / 44 评论 / 14 条 is_answer
-- [ ] `answer()` 每次新建 `Searcher`（重读 4118 条 + 重建 BM25），可改全局只建一次
-- [ ] chunks 偏碎（4118 条，平均 186 字）
-- [ ] 没有 `tests/`、没有 `pyproject.toml` → `.github/workflows/ci.yml` 暂未启用
+- 库：`fastapi` `uvicorn` `pydantic` `python-dotenv` `langchain-community`（`ChatTongyi`）`dashscope` `httpx`
+- 外部服务：GitHub REST API（`/search/issues`、`/repos/{repo}/issues/{n}/comments`）、阿里云百炼（`qwen-plus` 抽关键词、`qwen-max` 回答）
+- 网络：这台机器直连 GitHub 不通，需要开代理
 
-## 踩坑记录（详见 docs/ 手册附录 C）
+## 已知局限 / TODO
 
-- Chroma 1.5.9 在 Windows 的**中文路径**下写不出 hnsw 索引 → 向量库放 `D:\chroma_data\github_issue_rag`
-- 相对路径跟着**工作目录**走（不是脚本位置）→ 一律用 `Path(__file__).resolve().parents[n]` 拼绝对路径
-- GitHub 列表接口会把 **PR 也当 issue** 返回（300 条里 289 条 PR）→ 改用 `/search/issues` + `is:issue`
-- 每个入口脚本都要 `load_dotenv()`（`DASHSCOPE_API_KEY` 在 `.env` 里）
-- `json.dump` 要传文件对象，拼字符串用 `json.dumps`；`jsonl` 每行末尾要 `+ "\n"`
+- **GitHub 搜索是关键词匹配**：`to_keywords` 抽得好不好，直接决定能不能搜到
+- 关键词偶尔会重复（实测出现过 `slow slow download`）→ prompt 可加“不要重复词，最多 5 个”
+- 只覆盖“该仓库的 Issues 区”；issue 不在 GitHub 上的仓库搜不到
+- GitHub search 限速 30 次/分钟；`_get` 遇 403 会 `sleep(60)` 重试一次
+- 出错时 API 直接 500（还没有 502/友好提示）
+- `to_keywords` 没有缓存（同一个问题问两次会多调一次模型）
+- **没有评估数据**（旧版有 18 题命中率评估，随本地版移除；在 backup 分支可查）
+- 没有 tests、没有 pyproject.toml → `.github/workflows/ci.yml` 还没提交、未启用
+
+## 备份
+
+```text
+git branch backup/local-rag      ← 本地索引版全部代码（hybrid.py、answer.py、eval.py、chunks 数据）
+git tag    backup-local-rag-v0.1
+```
