@@ -1,7 +1,7 @@
 import logging
 
 from fastapi import FastAPI,HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from src.issue_rag.generation.answer_live import answer_live
 
@@ -16,7 +16,7 @@ app = FastAPI(title="GitHub Issue RAG")
 
 class AskRequest(BaseModel):
     question: str
-    top_k: int=5
+    top_k: int = Field(default=5, ge=1, le=10)
     repo: str | None = None      # 可选：owner/repo；不传就用 .env 的 RAG_REPO
 
 
@@ -47,4 +47,3 @@ def ask(req: AskRequest)->AskResponse:
 @app.get("/health")
 def health()->dict:
     return {"status": "healthy"}
-
