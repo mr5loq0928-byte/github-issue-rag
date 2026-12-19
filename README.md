@@ -91,13 +91,21 @@ github-issue-rag/
 ## 已知局限 / TODO
 
 - **GitHub 搜索是关键词匹配**：`to_keywords` 抽得好不好，直接决定能不能搜到
-- 关键词偶尔会重复（实测出现过 `slow slow download`）→ prompt 可加“不要重复词，最多 5 个”
 - 只覆盖“该仓库的 Issues 区”；issue 不在 GitHub 上的仓库搜不到
-- GitHub search 限速 30 次/分钟；`_get` 遇 403 会 `sleep(60)` 重试一次
-- 出错时 API 直接 500（还没有 502/友好提示）
-- `to_keywords` 没有缓存（同一个问题问两次会多调一次模型）
+- GitHub search 限速 30 次/分钟；遇 403 直接抛 `RuntimeError` → API 返回 502
 - **没有评估数据**（旧版有 18 题命中率评估，随本地版移除；在 backup 分支可查）
-- 没有 tests、没有 pyproject.toml → `.github/workflows/ci.yml` 还没提交、未启用
+
+## 已经做过的优化（O1–O7）
+
+| # | 内容 | commit |
+|---|---|---|
+| O1 | logging：basicConfig + answer_live 打点 | 76daa00 |
+| O2 | answer_live 异常 → HTTP 502 + detail | 51f9585 |
+| O3 | top_k 约束 `Field(ge=1, le=10)` | 82b20ee |
+| O4 | `to_keywords` 加 `@lru_cache(128)` | ad503b7 |
+| O5 | KEYWORD_PROMPT 去重、3~5 个词 | ecf128d |
+| O6 | GitHub 403 不再 sleep(60) | 8c42eee |
+| O7 | pytest 6 个测试 + CI（绿） | bd2f372 / 9ee6371 |
 
 ## 备份
 
