@@ -51,7 +51,7 @@ def search_issues(keywords: str, k: int = 3, repo: str | None = None) -> list[di
     repo = repo or REPO
     res = _client_for(repo)._get(
         "/search/issues",
-        q=f"repo:{repo} is:issue {keywords}",
+        q=f'repo:{repo} is:issue -label:"rejected AI" {keywords}',
         per_page=k,
     )
     return res.get("items", [])
