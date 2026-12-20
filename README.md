@@ -122,13 +122,27 @@ github-issue-rag/
 注意：这 10 题都是「answer 里说了没有找到相关讨论」——虽然 `sources` 非空（搜到了不相关 issue，但模型没照着编）。
 这组题都明显无关（偏容易）。**该拒答时拒答了；该找到时命中率 73%。两个方向都有数了。**
 
+### faithfulness（回答有没有依据）
+
+`scripts/eval_faithfulness.py` —— 让 qwen-plus 当**裁判**：把 `question + context + answer` 给它，
+判「answer 是否忠实于 context（有没有编）」。`answer_live(..., return_context=True)` 会把 context 一并返回。
+先评前 10 题：
+
+| 指标 | 值 |
+|---|---|
+| 判定题数 | 10 |
+| faithfulness 率 | **70% ~ 90%（两次运行：7/10 与 9/10）** |
+
+**两次结果不同** —— 裁判（qwen-plus）和回答（qwen-max）都有随机性，同一批题跑两次结果会变。
+局限：裁判也会看走眼（未人工核对）；faithfulness ≠ 正确率（有依据 ≠ 是对的）。
+
 ## 已知局限 / TODO
 
 - **GitHub 搜索是关键词匹配**：`to_keywords` 抽得好不好，直接决定能不能搜到。
   搜到 0 条时有**两级兜底**：① 用 `OR` 连关键词再搜（放宽 AND 过严）② 再用原问题搜（中文 issue）
 - 只覆盖“该仓库的 Issues 区”；issue 不在 GitHub 上的仓库搜不到
 - GitHub search 限速 30 次/分钟；遇 403 直接抛 `RuntimeError` → API 返回 502
-- 评估只测「检索是否命中」；未测「回答对不对」
+- 评估测了：检索命中 / 拒答 / faithfulness（有依据吗）；**没测「回答是否正确」**
 
 ## 已经做过的优化（O1–O7）
 

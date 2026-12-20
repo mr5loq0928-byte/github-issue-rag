@@ -102,7 +102,9 @@ def build_context(issues: list[dict], repo: str | None = None) -> str:
     return "\n\n".join(blocks)
 
 
-def answer_live(question: str, top_k: int = 3, repo: str | None = None) -> dict:
+def answer_live(question: str, top_k: int = 3, repo: str | None = None,
+                return_context: bool = False) -> dict:
+
     """实时检索版 answer()，返回结构与原 answer() 相同：{answer, sources}。
 
     repo 不传就用 .env 里的 RAG_REPO（fastapi/fastapi）。
@@ -135,7 +137,10 @@ def answer_live(question: str, top_k: int = 3, repo: str | None = None) -> dict:
 
     if not items:
         logger.info("no hit -> 返回「没有找到相关讨论」")
-        return {"answer": "没有找到相关讨论", "sources": []}
+        result = {"answer": "没有找到相关讨论", "sources": []}
+        if return_context:  # 评估脚本要 context → 给个空串占位
+            result["context"] = ""
+        return result
 
     context = build_context(items, repo=repo)
     model = ChatTongyi(model="qwen-max")
@@ -143,7 +148,7 @@ def answer_live(question: str, top_k: int = 3, repo: str | None = None) -> dict:
     logger.info("done in %.1fs | sources=%s", time.perf_counter() - t0,
                 [it["number"] for it in items])
 
-    return {
+    result = {
         "answer": reply.content,
         "sources": [
             {"issue": it["number"],
@@ -151,6 +156,10 @@ def answer_live(question: str, top_k: int = 3, repo: str | None = None) -> dict:
             for it in items
         ],
     }
+    if return_context:                   # 只有评估脚本会传 True
+        result["context"] = context       # context 是上面 build_context(...) 的返回值
+    return result
+
 
 
 if __name__ == "__main__":
