@@ -1,0 +1,12 @@
+[
+  {"id": "r001", "question": "红烧肉怎么做？", "should_refuse": true},
+  {"id": "r002", "question": "今天北京的天气怎么样？", "should_refuse": true},
+  {"id": "r003", "question": "Django ORM 的 select_related 怎么用？", "should_refuse": true},
+  {"id": "r004", "question": "请推荐几部好看的科幻电影", "should_refuse": true},
+  {"id": "r005", "question": "如何用 Rust 写一个操作系统内核？", "should_refuse": true},
+  {"id": "r006", "question": "FastAPI 官方收费课程多少钱？", "should_refuse": true},
+  {"id": "r007", "question": "怎么在 Excel 里用 VLOOKUP 做跨表查询？", "should_refuse": true},
+  {"id": "r008", "question": "FastAPI 的作者最喜欢什么颜色？", "should_refuse": true},
+  {"id": "r009", "question": "2026 年世界杯冠军是谁？", "should_refuse": true},
+  {"id": "r010", "question": "如何在 Word 里设置页眉页脚？", "should_refuse": true}
+]
